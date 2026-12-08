@@ -12,8 +12,8 @@ function call(a){return native.driveTest(a).then(r=>{if(!r.ok)throw Error(r.erro
 function checkData(d){const r=native.validate(JSON.stringify(d));if(!r.ok)throw Error(r.error);}
 let last=C.data(db);
 render=function(){draft=false;origRender();if(mobile){$('#main').inert=!meta();$('#nav').inert=!meta();}};
-document.addEventListener('input',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&(e.target.closest('#main')||e.target.closest('#dialog'))&&!['pageDate','classSelect'].includes(e.target.id)&&!e.target.dataset.act)draft=true;});
-document.addEventListener('change',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&e.target.closest('#main')&&!e.target.dataset.act&&!['pageDate','classSelect'].includes(e.target.id))draft=true;});
+document.addEventListener('input',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&(e.target.closest('#main')||e.target.closest('#dialog'))&&!['pageDate','classSelect','behaviorSearch'].includes(e.target.id)&&!e.target.dataset.act)draft=true;});
+document.addEventListener('change',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&e.target.closest('#main')&&!e.target.dataset.act&&!['pageDate','classSelect','behaviorSearch'].includes(e.target.id))draft=true;});
 save=function(){let m=meta();if(m){const ops=C.diff(last,C.data(db));if(ops.length){m.pending.push(C.batch(m.dataset,ops));last=C.data(db);}const ok=origSave();if(ok){setStatus(m.pending.length?'로컬 저장 · '+m.pending.length+'건 전송 대기':'로컬 저장 · 동기화 준비');if(m.pending.length)kick();}return ok;}const ok=origSave();if(ok)last=C.data(db);return ok;};
 const origAction=action;action=async e=>{const a=e.target.closest('[data-act]')?.dataset.act;if((meta()||mobile)&&['restore','reset'].includes(a)){toast('동기화 시험 중에는 초기화 및 백업 복원을 제한합니다.');return;}return origAction(e);};
 function statusText(){return meta()?`${meta().pending.length}건 전송 대기 · 20초마다 확인`:'아직 업무 동기화를 시작하지 않았습니다.';}
