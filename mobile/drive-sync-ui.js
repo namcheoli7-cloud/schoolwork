@@ -12,13 +12,14 @@ function call(a){return native.driveTest(a).then(r=>{if(!r.ok)throw Error(r.erro
 function checkData(d){const r=native.validate(JSON.stringify(d));if(!r.ok)throw Error(r.error);}
 let last=C.data(db);
 render=function(){draft=false;origRender();if(mobile){$('#main').inert=!meta();$('#nav').inert=!meta();}};
-document.addEventListener('input',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&(e.target.closest('#main')||e.target.closest('#dialog'))&&!['pageDate','classSelect','behaviorSearch'].includes(e.target.id)&&!e.target.dataset.act)draft=true;});
+document.addEventListener('input',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&e.target.closest('#main')&&!['pageDate','classSelect','behaviorSearch'].includes(e.target.id)&&!e.target.dataset.act)draft=true;});
 document.addEventListener('change',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&e.target.closest('#main')&&!e.target.dataset.act&&!['pageDate','classSelect','behaviorSearch'].includes(e.target.id))draft=true;});
 save=function(){let m=meta();if(m){const ops=C.diff(last,C.data(db));if(ops.length){m.pending.push(C.batch(m.dataset,ops));last=C.data(db);}const ok=origSave();if(ok){setStatus(m.pending.length?'로컬 저장 · '+m.pending.length+'건 전송 대기':'로컬 저장 · 동기화 준비');if(m.pending.length)kick();}return ok;}const ok=origSave();if(ok)last=C.data(db);return ok;};
-const origAction=action;action=async e=>{const a=e.target.closest('[data-act]')?.dataset.act;if((meta()||mobile)&&['restore','reset'].includes(a)){toast('동기화 시험 중에는 초기화 및 백업 복원을 제한합니다.');return;}return origAction(e);};
+const origAction=action;action=async e=>{const a=e.target.closest('[data-act]')?.dataset.act;if((meta()||mobile)&&['restore','reset'].includes(a)){toast('동기화 사용 중에는 초기화 및 백업 복원을 제한합니다.');return;}return origAction(e);};
 function statusText(){return meta()?`${meta().pending.length}건 전송 대기 · 20초마다 확인`:'아직 업무 동기화를 시작하지 않았습니다.';}
 async function sync(mode='normal'){
  if(busy||(!meta()&&mode==='normal'))return;
+ if(!native.authStatus().connected){checkAuth();return;}
  if(mode==='normal'&&!safe()&&!meta()?.pending.length)return;
  if(!storageOk){setStatus('로컬 저장 실패 · 동기화 중단');return;}
  busy=true;setStatus('Drive 확인 중…');
@@ -43,10 +44,10 @@ async function sync(mode='normal'){
  }catch(e){setStatus('동기화 보류 · '+e.message);if(mode!=='normal')toast(e.message);}finally{busy=false;if(rerun){rerun=false;kick();}}
 }
 btn.textContent='구글 동기화';btn.onclick=()=>{
- modal('구글 드라이브 동기화',`<div class="stack"><p>가상 데이터 시험판. 명렬·출결·누가기록·생활지도·할 일·조종례·설정을 앱 전용 공간에 저장합니다. 실제 학생정보를 입력하지 마세요.</p><p id="dsStatus" class="pre" role="status"></p><button id="dsConnect" class="primary">${mobile?'구글 계정 연결':'구글 계정 다시 연결 (필요할 때만)'}</button><button id="dsStart" ${meta()?'disabled':''}>${mobile?'PC 데이터 처음 불러오기':'이 PC의 가상 데이터로 동기화 시작'}</button><button id="dsNow" ${meta()?'':'disabled'}>지금 동기화</button><p class="muted">${mobile?'토큰 만료 또는 앱 재실행 시 구글 연결이 필요할 수 있습니다. 브라우저 저장소를 삭제하면 미전송 기록이 유실될 수 있습니다.':'동기화 시작 후 초기화·백업 복원은 제한됩니다. 기존 로컬 저장 및 백업은 유지됩니다.'}</p></div>`);
+ modal('구글 드라이브 동기화',`<div class="stack"><p>명렬·출결·누가기록·생활지도·할 일·조종례·설정을 Drive 앱 전용 공간에 저장합니다. 학교에서 허용한 정보만 동기화하세요.</p><p id="dsStatus" class="pre" role="status"></p><button id="dsConnect" class="primary">${mobile?'구글 계정 연결':'구글 계정 다시 연결 (필요할 때만)'}</button><button id="dsStart" ${meta()?'disabled':''}>${mobile?'PC 데이터 처음 불러오기':'이 PC 데이터로 동기화 시작'}</button><button id="dsNow" ${meta()?'':'disabled'}>지금 동기화</button><p class="muted">${mobile?'토큰 만료 또는 앱 재실행 시 구글 연결이 필요할 수 있습니다. 브라우저 저장소를 삭제하면 미전송 기록이 유실될 수 있습니다.':'동기화 시작 후 초기화·백업 복원은 제한됩니다. 기존 로컬 저장 및 백업은 유지됩니다.'}</p></div>`);
  $('#dsStatus').textContent=statusText();$('#dsConnect').onclick=async()=>{try{const r=await call('connect');if($('#dsStatus'))$('#dsStatus').textContent=r.message;if(meta())kick();}catch(e){if($('#dsStatus'))$('#dsStatus').textContent=e.message;}};
  function launch(mode){if(draft&&!confirm('아직 저장하지 않은 입력이 있을 수 있습니다. 화면을 새로 불러올까요?'))return;$('#dialog').close();draft=false;render();document.activeElement?.blur();void sync(mode);}
- $('#dsStart').onclick=()=>{if(!confirm(mobile?'PC에서 등록한 가상 데이터를 불러올까요?':'이 PC의 데이터가 모두 가상 정보인지 확인했나요? Google Drive에 가상 데이터 전체를 저장합니다. 실제 학생정보는 전송하지 마세요.'))return;launch(mobile?'join':'start');};$('#dsNow').onclick=()=>launch('normal');
+ $('#dsStart').onclick=()=>{if(!confirm(mobile?'PC에서 등록한 데이터를 불러올까요?':'이 PC의 데이터를 Google Drive에 저장할까요? 학교에서 허용한 정보만 동기화하세요.'))return;launch(mobile?'join':'start');};$('#dsNow').onclick=()=>launch('normal');
  };
  if(mobile&&!meta()){setStatus('구글 연결 후 PC 데이터 불러오기');$('#main').inert=true;$('#nav').inert=true;}else setStatus(statusText());
  setInterval(()=>{if(meta()&&(!mobile||document.visibilityState==='visible'))kick(0);},20000);
@@ -54,4 +55,22 @@ btn.textContent='구글 동기화';btn.onclick=()=>{
  window.addEventListener('focus',()=>kick(250));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')kick(0);});
  if(meta()&&!mobile)kick(0);
+// Authentication reminder is separate from record editors; it never discards pending data.
+ const reminder=$('#authReminder'), loginButton=$('#authReminderLogin'), laterButton=$('#authReminderLater'), loginError=$('#authReminderError');
+ let wasConnected=null, notified=false, dismissedAt=0, connecting=false;
+ function checkAuth(foreground=false){
+  const connected=native.authStatus().connected;
+  if(connected){wasConnected=true;notified=false;dismissedAt=0;btn.classList.remove('auth-needed');btn.textContent='구글 동기화';if(reminder.open)reminder.close();return;}
+  if(wasConnected===true){notified=false;dismissedAt=0;}wasConnected=false;btn.classList.add('auth-needed');btn.textContent='구글 재연결';setStatus('구글 연결 필요 · 기기 저장 유지');
+  if(foreground&&dismissedAt&&Date.now()-dismissedAt>=120000)notified=false;
+  if(document.visibilityState!=='visible'||$('#dialog').open||reminder.open||connecting||notified)return;
+  loginError.textContent='';reminder.showModal();notified=true;
+ }
+ function dismissAuth(){dismissedAt=Date.now();if(reminder.open)reminder.close();}
+ laterButton.onclick=dismissAuth;reminder.addEventListener('cancel',e=>{e.preventDefault();dismissAuth();});
+ loginButton.onclick=async()=>{if(connecting)return;connecting=true;loginButton.disabled=true;loginError.textContent='';try{const r=await call('connect');checkAuth();setStatus(r.message);if(meta())kick(0);else btn.click();}catch(e){loginError.textContent=e.message;}finally{connecting=false;loginButton.disabled=false;}};
+ const openSettings=btn.onclick;btn.onclick=()=>{if(!native.authStatus().connected){if(!reminder.open){loginError.textContent='';reminder.showModal();notified=true;}return;}openSettings();};
+ window.addEventListener('schoolwork-auth-change',()=>checkAuth());
+ window.addEventListener('focus',()=>checkAuth(true));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkAuth(true);});
+ setInterval(()=>checkAuth(),5000);checkAuth();if(meta()&&native.authStatus().connected)kick(0);
 })();
