@@ -6,7 +6,7 @@ const origSave=save, origRender=render;
 const meta=()=>db._swDrive;
 function setStatus(t){status.textContent=t;}
 function writeLocal(next){const r=native.write(JSON.stringify(next));if(!r.ok)throw Error(r.error);db=next;storageOk=true;}
-function safe(){return !draft&&!$('#dialog').open&&!document.activeElement?.matches('input:not([type=checkbox]):not([type=radio]),textarea,select');}
+function safe(){const active=document.activeElement,emptyQuick=['taskTitle','brief조례','brief종례'].includes(active?.id)&&!active.value;return !draft&&!$('#dialog').open&&(!active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')||emptyQuick);}
 function kick(delay=250){if(!meta())return;clearTimeout(kickTimer);kickTimer=setTimeout(()=>{kickTimer=null;if(busy){rerun=true;return;}void sync();},delay);}
 function call(a){return native.driveTest(a).then(r=>{if(!r.ok)throw Error(r.error);return r;});}
 function checkData(d){const r=native.validate(JSON.stringify(d));if(!r.ok)throw Error(r.error);}
